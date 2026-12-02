@@ -1,10 +1,11 @@
 import { query } from '@/lib/db'
 import { auth } from '@/lib/auth'
 import { resolveActiveClub } from '@/lib/active-club'
-import { effectiveAdminGuildIds } from '@/lib/guild-check'
+import { effectiveAdminGuildIds, isClubAdmin } from '@/lib/guild-check'
 import { getBotGuilds } from '@/lib/bot-guilds'
 import ClubDetail from './ClubDetail'
 import AddClubButton from './AddClubModal'
+import DeleteClub from './DeleteClub'
 import { PageHeader, EmptyState } from '@/components/dash/ui'
 
 export type Club = {
@@ -79,6 +80,9 @@ export default async function SettingsPage() {
       `, [selected.club_id]).catch(() => [])
     : []
 
+  // per-club editors can change settings but not delete the club
+  const canDelete = session && selected ? await isClubAdmin(session, selected.club_id) : false
+
   return (
     <div className="rise max-w-4xl space-y-6">
       <PageHeader
@@ -88,7 +92,10 @@ export default async function SettingsPage() {
       />
 
       {selected ? (
-        <ClubDetail key={selected.club_id} club={selected} quotaHistory={quotaHistory} />
+        <>
+          <ClubDetail key={selected.club_id} club={selected} quotaHistory={quotaHistory} />
+          {canDelete && <DeleteClub key={`del-${selected.club_id}`} clubId={selected.club_id} clubName={selected.club_name} />}
+        </>
       ) : (
         <div className="panel">
           <EmptyState title="No club selected" body="Pick a club from the switcher in the sidebar, or add a new one." />

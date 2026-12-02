@@ -58,8 +58,7 @@ export async function hasEditorRoleForClub(session: Session, clubId: string): Pr
  * Can the user manage this club?
  *  - Administrator of the club's guild, OR
  *  - holds an editor role bound to THIS club (and only this club).
- * Note: club deletion is never granted here; that stays admin-only and is not
- * exposed via the web at all.
+ * Note: club deletion is never granted here, it needs isClubAdmin.
  */
 export async function ownsClub(session: Session, clubId: string): Promise<boolean> {
   const guildIds = await effectiveAdminGuildIds(session)

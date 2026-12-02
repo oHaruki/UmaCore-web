@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { query } from '@/lib/db'
-import { ownsClub } from '@/lib/guild-check'
+import { ownsClub, isClubAdmin } from '@/lib/guild-check'
 import { logAudit } from '@/lib/audit'
 import { isDayKey } from '@/lib/biweek'
 
@@ -63,6 +63,41 @@ export async function PATCH(
   const actorId = (session.user as { id?: string })?.id ?? 'unknown'
   const actorName = (session.user as { name?: string })?.name ?? 'unknown'
   await logAudit({ actorId, actorName, action: 'club.update', entityType: 'club', entityId: id, clubId: id, details: { changes } })
+
+  return NextResponse.json({ ok: true })
+}
+
+// Same rule as /remove_club: admins and manager roles only, never a per-club editor.
+// Members, history, bombs etc. go with it through ON DELETE CASCADE.
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const session = await auth()
+  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const { id } = await params
+
+  if (!(await isClubAdmin(session, id)))
+    return NextResponse.json({ error: 'Only server admins and manager roles can delete a club' }, { status: 403 })
+
+  const { confirm_name } = await req.json().catch(() => ({}))
+  const rows = await query<{ club_name: string; guild_id: string }>(
+    'SELECT club_name, guild_id::text AS guild_id FROM clubs WHERE club_id = $1',
+    [id]
+  )
+  const club = rows[0]
+  if (!club) return NextResponse.json({ error: 'Club not found' }, { status: 404 })
+  if (String(confirm_name ?? '').trim() !== club.club_name)
+    return NextResponse.json({ error: 'Type the club name exactly to confirm' }, { status: 400 })
+
+  await query('DELETE FROM clubs WHERE club_id = $1', [id])
+
+  // clubId stays null: audit_logs.club_id cascades, so the entry would delete itself.
+  // guild_id in details keeps it on that server's audit log, like the bot's entry.
+  const actorId = (session.user as { id?: string })?.id ?? 'unknown'
+  const actorName = (session.user as { name?: string })?.name ?? 'unknown'
+  await logAudit({ actorId, actorName, action: 'club.delete', entityType: 'club', entityId: id, details: { club_name: club.club_name, guild_id: club.guild_id } })
 
   return NextResponse.json({ ok: true })
 }
