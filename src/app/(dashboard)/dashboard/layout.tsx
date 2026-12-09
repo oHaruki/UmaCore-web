@@ -2,7 +2,6 @@ import { auth } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import MotionProvider from '@/components/layout/MotionProvider'
 import Sidebar from '@/components/layout/Sidebar'
-import DonationBanner from '@/components/layout/DonationBanner'
 import WelcomeModal from '@/components/layout/WelcomeModal'
 import { resolveActiveClub } from '@/lib/active-club'
 import { queryOne } from '@/lib/db'
@@ -42,7 +41,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
         />
         <div className="relative md:pl-64">
           <main id="main" className="mx-auto w-full max-w-[1320px] px-4 pt-20 pb-20 md:px-8 md:pt-9">
-            <DonationBanner />
             {children}
           </main>
         </div>
